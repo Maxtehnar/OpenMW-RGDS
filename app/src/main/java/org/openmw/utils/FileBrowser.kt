@@ -768,15 +768,19 @@ class ConfigFileObserver(
         var height = 0
 
         if (file.isFile) {
-            file.forEachLine { line ->
-                when {
-                    line.startsWith("resolution x = ") -> {
-                        width = line.removePrefix("resolution x = ").trim().toIntOrNull() ?: 0
-                    }
-                    line.startsWith("resolution y = ") -> {
-                        height = line.removePrefix("resolution y = ").trim().toIntOrNull() ?: 0
+            runCatching {
+                file.forEachLine { line ->
+                    when {
+                        line.startsWith("resolution x = ") -> {
+                            width = line.removePrefix("resolution x = ").trim().toIntOrNull() ?: 0
+                        }
+                        line.startsWith("resolution y = ") -> {
+                            height = line.removePrefix("resolution y = ").trim().toIntOrNull() ?: 0
+                        }
                     }
                 }
+            }.onFailure {
+                Log.w("ConfigFileObserver", "Could not read settings.cfg for initial resolution", it)
             }
         }
 
@@ -798,15 +802,19 @@ class ConfigFileObserver(
         var height = 0
 
         if (file.isFile) {
-            file.forEachLine { line ->
-                when {
-                    line.startsWith("resolution x = ") -> {
-                        width = line.removePrefix("resolution x = ").trim().toIntOrNull() ?: 0
-                    }
-                    line.startsWith("resolution y = ") -> {
-                        height = line.removePrefix("resolution y = ").trim().toIntOrNull() ?: 0
+            runCatching {
+                file.forEachLine { line ->
+                    when {
+                        line.startsWith("resolution x = ") -> {
+                            width = line.removePrefix("resolution x = ").trim().toIntOrNull() ?: 0
+                        }
+                        line.startsWith("resolution y = ") -> {
+                            height = line.removePrefix("resolution y = ").trim().toIntOrNull() ?: 0
+                        }
                     }
                 }
+            }.onFailure {
+                Log.w("ConfigFileObserver", "Could not read settings.cfg for updated resolution", it)
             }
         }
 

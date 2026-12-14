@@ -2,6 +2,7 @@ package org.openmw.utils
 
 import android.annotation.SuppressLint
 import android.os.Build
+import android.util.Log
 import androidx.annotation.StringRes
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.clickable
@@ -83,38 +84,46 @@ private fun readIniValues(): Map<String, List<Triple<String, Any, String?>>> {
     var currentSection: String? = null
     var pendingComment: String? = null
 
+    val settingsFile = File(Constants.SETTINGS_FILE)
+    if (!settingsFile.isFile) {
+        return settings
+    }
+
     // Define your blacklist here
     val blacklist = setOf("key1", "key2", "key3")
 
-    val settingsFile = File(Constants.SETTINGS_FILE)
-    if (!settingsFile.isFile) return settings
-
-    settingsFile.forEachLine { line ->
-        val trimmedLine = line.trim()
-        when {
-            trimmedLine.startsWith("[") && trimmedLine.endsWith("]") -> {
-                currentSection = trimmedLine.substring(1, trimmedLine.length - 1).trim()
-                sections[currentSection!!] = mutableMapOf()
-                pendingComment = null
-            }
-            trimmedLine.startsWith("#") -> {
-                val commentText = trimmedLine.substring(1).trim()
-                pendingComment = if (pendingComment == null) commentText else "$pendingComment\n$commentText"
-            }
-            "=" in trimmedLine -> {
-                val (key, value) = trimmedLine.split("=", limit = 2).map { it.trim() }
-                if (currentSection != null && key !in blacklist) {
-                    sections[currentSection]!![key] = value
-                    if (pendingComment != null) {
-                        comments[key] = pendingComment
-                        pendingComment = null
+    runCatching {
+        settingsFile.forEachLine { line ->
+            val trimmedLine = line.trim()
+            when {
+                trimmedLine.startsWith("[") && trimmedLine.endsWith("]") -> {
+                    currentSection = trimmedLine.substring(1, trimmedLine.length - 1).trim()
+                    sections[currentSection!!] = mutableMapOf()
+                    pendingComment = null
+                }
+                trimmedLine.startsWith("#") -> {
+                    val commentText = trimmedLine.substring(1).trim()
+                    pendingComment = if (pendingComment == null) commentText else "$pendingComment\n$commentText"
+                }
+                "=" in trimmedLine -> {
+                    val (key, value) = trimmedLine.split("=", limit = 2).map { it.trim() }
+                    if (currentSection != null && key !in blacklist) {
+                        sections[currentSection]!![key] = value
+                        if (pendingComment != null) {
+                            comments[key] = pendingComment
+                            pendingComment = null
+                        }
                     }
                 }
-            }
-            trimmedLine.isEmpty() -> {
-                pendingComment = null // Blank line breaks the association between comment and next key
+                trimmedLine.isEmpty() -> {
+                    pendingComment = null // Blank line breaks the association between comment and next key
+                }
             }
         }
+    }.onFailure {
+        // settings.cfg may be reset or recreated while the launcher is open.
+        // Treat a transient read failure as an empty settings snapshot instead of crashing.
+        Log.w("IniAssistant", "Could not read settings.cfg", it)
     }
     sections.forEach { (section, properties) ->
         val sectionSettings = properties.mapNotNull { (key, value) ->
@@ -135,6 +144,10 @@ private fun readIniValues(): Map<String, List<Triple<String, Any, String?>>> {
 
 fun writeIniValue(section: String, key: String, value: Any, comment: String?) {
     val settingsFile = File(Constants.SETTINGS_FILE)
+    settingsFile.parentFile?.mkdirs()
+    if (!settingsFile.isFile) {
+        settingsFile.createNewFile()
+    }
     val lines = settingsFile.readLines().toMutableList()
     var sectionFound = false
     var keyFound = false

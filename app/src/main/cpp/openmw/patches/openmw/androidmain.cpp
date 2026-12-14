@@ -1662,26 +1662,36 @@ extern "C" int Java_org_libsdl_app_SDLActivity_nativeInit(JNIEnv* env, jclass cl
 }
 
 extern osg::ref_ptr<osgViewer::Viewer> g_viewer;
-static osg::GraphicsContext* ctx;
 
 class CtxReleaseOperation : public osg::Operation {
 public:
-    virtual void operator()(osg::Object* caller) { ctx->releaseContext(); }
+    explicit CtxReleaseOperation(osg::GraphicsContext* graphicsContext)
+        : mGraphicsContext(graphicsContext) {}
+    virtual void operator()(osg::Object* caller) { mGraphicsContext->releaseContext(); }
+private:
+    osg::ref_ptr<osg::GraphicsContext> mGraphicsContext;
 };
 
 class CtxAcquireOperation : public osg::Operation {
 public:
-    virtual void operator()(osg::Object* caller) { ctx->makeCurrent(); }
+    explicit CtxAcquireOperation(osg::GraphicsContext* graphicsContext)
+        : mGraphicsContext(graphicsContext) {}
+    virtual void operator()(osg::Object* caller) { mGraphicsContext->makeCurrent(); }
+private:
+    osg::ref_ptr<osg::GraphicsContext> mGraphicsContext;
 };
 
 extern "C" void Java_org_libsdl_app_SDLActivity_omwSurfaceDestroyed(JNIEnv* env, jclass cls, jobject obj)
 {
-    if (!g_viewer)
+    if (!g_viewer || !g_viewer->getCamera())
         return;
 
-    osg::ref_ptr<CtxReleaseOperation> op = new CtxReleaseOperation();
-    ctx = g_viewer->getCamera()->getGraphicsContext();
-    ctx->add(op);
+    osg::GraphicsContext* graphicsContext = g_viewer->getCamera()->getGraphicsContext();
+    if (!graphicsContext)
+        return;
+
+    osg::ref_ptr<CtxReleaseOperation> op = new CtxReleaseOperation(graphicsContext);
+    graphicsContext->add(op);
 
     auto win = (MWBase::WindowManager*)MWBase::Environment::get().getWindowManager();
     if (win)
@@ -1690,12 +1700,15 @@ extern "C" void Java_org_libsdl_app_SDLActivity_omwSurfaceDestroyed(JNIEnv* env,
 
 extern "C" void Java_org_libsdl_app_SDLActivity_omwSurfaceRecreated(JNIEnv* env, jclass cls, jobject obj)
 {
-    if (!g_viewer)
+    if (!g_viewer || !g_viewer->getCamera())
         return;
 
-    osg::ref_ptr<CtxAcquireOperation> op = new CtxAcquireOperation();
-    ctx = g_viewer->getCamera()->getGraphicsContext();
-    ctx->add(op);
+    osg::GraphicsContext* graphicsContext = g_viewer->getCamera()->getGraphicsContext();
+    if (!graphicsContext)
+        return;
+
+    osg::ref_ptr<CtxAcquireOperation> op = new CtxAcquireOperation(graphicsContext);
+    graphicsContext->add(op);
 
     auto win = (MWBase::WindowManager*)MWBase::Environment::get().getWindowManager();
     if (win)
